@@ -1043,9 +1043,7 @@ void Dashboard::update_market(const hui::InputFrame & input, ui::Feedback & feed
                 }
             }
             market_dir_.clear();
-            if (f.fits == 0) {
-                feedback.play(Cue::error);  // too big
-            } else if (!to || (to->total > 0 && to->free < need)) {  // unknown space (no exporter) does not block
+            if (!to || (to->total > 0 && to->free < need)) {  // unknown space (no exporter) does not block
                 market_space_ = true;
                 market_dir_ = other ? other->models : "";
                 feedback.play(Cue::modal_open);
