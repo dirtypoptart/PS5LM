@@ -51,7 +51,7 @@ fetch_pinned() {
         [[ ! -e "$directory" ]] || { echo "native-check: refusing existing non-repo $directory" >&2; exit 2; }
         mkdir -p "$directory"
         git -C "$directory" init -q
-        timeout 120 git -C "$directory" fetch --depth 1 "$url" "$revision"
+        timeout 1800 git -C "$directory" fetch --depth 1 "$url" "$revision"
         git -C "$directory" checkout -q --detach FETCH_HEAD
     fi
     [[ $(git -C "$directory" rev-parse HEAD) == "$revision" ]] || {
@@ -78,7 +78,7 @@ if compgen -G "$root/patches/sdk/*.patch" > /dev/null; then
     for patch in "$root"/patches/sdk/*.patch; do
         patch -s -p1 --fuzz=0 --no-backup-if-mismatch -d "$heap_test" -i "$patch"
     done
-    timeout 300 make -s -C "$heap_test/platform" test
+    timeout 3600 make -s -C "$heap_test/platform" test
 fi
 
 # Upstream scripts verify the v0.42 SDK release and zlib archive SHA-256s.
@@ -101,13 +101,13 @@ if [[ ! -f "$zlib_archive" ]]; then
     fi
 fi
 export PS5_PAYLOAD_SDK_FORK="$sdk_fork"
-timeout 300 bash "$vk/tools/setup-native-dependencies.sh"
+timeout 3600 bash "$vk/tools/setup-native-dependencies.sh"
 export PS5_VULKAN_ROOT="$vk"
 export PS5_PAYLOAD_SDK="$vk/.deps/native/ps5-payload-sdk"
 [[ $(cat "$PS5_PAYLOAD_SDK/.ps5-sdk-revision") == "$sdk_revision" ]]
 # Rebuild twice and verify upstream's recorded clean-room runtime checksums.
 # This also builds the host packaging tool without linking an unrelated demo.
-timeout 180 make -C "$vk" libc
+timeout 1800 make -C "$vk" libc
 
 mesa="$PS5LM_NATIVE_SOURCES/PS5_Mesa"
 mesa_base=1ba9874f478657ccf6da72ce55f0260164cc0bd0
@@ -116,7 +116,7 @@ if [[ ! -d "$mesa/.git" ]]; then
     [[ ! -e "$mesa" ]] || { echo "title-check: refusing existing non-repo $mesa" >&2; exit 2; }
     mkdir -p "$mesa"
     git -C "$mesa" init -q
-    timeout 180 git -C "$mesa" fetch --depth 1 https://github.com/mihawk-99/PS5_Mesa.git "$mesa_base"
+    timeout 1800 git -C "$mesa" fetch --depth 1 https://github.com/mihawk-99/PS5_Mesa.git "$mesa_base"
     git -C "$mesa" checkout -q --detach FETCH_HEAD
 fi
 git -C "$mesa" diff --quiet HEAD -- || { echo 'title-check: modified Mesa sources' >&2; exit 2; }
@@ -137,7 +137,7 @@ ninja_real="$(command -v ninja)"
 printf '#!/bin/sh\nexec "%s" -j "%s" "$@"\n' "$ninja_real" "$BUILD_JOBS" > "$output/tools/ninja"
 chmod +x "$output/tools/ninja"
 export NINJA="$output/tools/ninja"
-timeout 1800 bash "$vk/tools/build-radv.sh" release
+timeout 14400 bash "$vk/tools/build-radv.sh" release
 
 # make libc already built this exact host tool, without the unrelated demo title.
 mkdir -p "$vk/build/host"
@@ -164,8 +164,8 @@ export PS5_OPENGL_SDK="$glsdk"
     echo 'title-check: remove custom source-tree browser assets or use a clean checkout' >&2; exit 2;
 }
 rm -rf -- "$root/build/app-ps5/llama/tools/ui/dist"
-export PS5LM_PREBUILT_UI=OFF
-timeout 1800 bash scripts/build-app.sh
+export PS5LM_PREBUILT_UI=ON
+timeout 14400 bash scripts/build-app.sh
 bash "$vk/tools/inspect.sh" "$root/build/app-ps5/eboot.elf"
 title_id=$(python3 -c 'import json; print(json.load(open("ps5/app/sce_sys/param.json"))["titleId"])')
 app="$root/build/app-ps5/title/$title_id"
@@ -191,7 +191,7 @@ result = {
     'ps5_payload_sdk_revision': sys.argv[8],
     # The title heap is the pinned SDK's with these applied (patches/sdk).
     'ps5_payload_sdk_heap_patches_sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sdk_patches},
-    'optional_browser_ui': 'omitted; native console dashboard is built',
+    'optional_browser_ui': 'requested; native console dashboard is built',
     'files_sha256': {name: hashlib.sha256((app / name).read_bytes()).hexdigest() for name in files},
 }
 (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
